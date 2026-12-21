@@ -2,25 +2,6 @@
 
 Tugas Besar 4232103 Pengembangan Aplikasi Mobile, Studi Kasus I. Aplikasi dirancang dengan Flutter, REST API Laravel 13, dan MySQL.
 
-## Struktur
-
-- `backend/` aplikasi Laravel. Controller, request, resource, dan service dikelompokkan per fitur.
-- `mobile/` kerangka Flutter dengan struktur feature-first.
-- `database/` skema, data contoh, dan ekspor SQL untuk pengumpulan.
-- `docs/` laporan, API, ERD, matriks keterlacakan, dan tangkapan layar.
-- `.github/` pembagian pemilik file dan template pull request.
-
-## Pembagian tugas
-
-| Pemilik | Branch | Fitur |
-|---|---|---|
-| Hanny R. Sirait | `feat/akun-profil` | F01, F02, F13 |
-| Jundhy | `feat/produk-katalog` | F03, F04, F05, F06, F14 |
-| Rouli Sibarani | `feat/belanja-pembayaran` | F07, F08, F09, F10 |
-| Margareth Chintia Sipahutar | `feat/pesanan-laporan` | F11, F12, F15, F16 |
-
-F13 bersifat opsional. Rincian layar, rute, dan data terkait tercatat di [matriks fitur](docs/traceability/matriks-fitur.md).
-
 ## Panduan pertama kali untuk anggota
 
 1. Pastikan akun GitHub kamu sudah diundang sebagai collaborator dan undangannya sudah diterima.
@@ -73,6 +54,25 @@ git merge origin/main
 ```
 
 Setelah fitur diuji, buat Pull Request di GitHub dengan **base** `main` dan **compare** branch fitur sendiri. Sertakan ringkasan dan hasil pengujian.
+
+## Struktur
+
+- `backend/` aplikasi Laravel. Controller, request, resource, dan service dikelompokkan per fitur.
+- `mobile/` kerangka Flutter dengan struktur feature-first.
+- `database/` skema, data contoh, dan ekspor SQL untuk pengumpulan.
+- `docs/` laporan, API, ERD, matriks keterlacakan, dan tangkapan layar.
+- `.github/` pembagian pemilik file dan template pull request.
+
+## Pembagian tugas
+
+| Pemilik | Branch | Fitur |
+|---|---|---|
+| Hanny R. Sirait | `feat/akun-profil` | F01, F02, F13 |
+| Jundhy | `feat/produk-katalog` | F03, F04, F05, F06, F14 |
+| Rouli Sibarani | `feat/belanja-pembayaran` | F07, F08, F09, F10 |
+| Margareth Chintia Sipahutar | `feat/pesanan-laporan` | F11, F12, F15, F16 |
+
+F13 bersifat opsional. Rincian layar, rute, dan data terkait tercatat di [matriks fitur](docs/traceability/matriks-fitur.md).
 
 ## Bagian Jundhy
 
