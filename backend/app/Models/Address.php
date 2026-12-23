@@ -2,30 +2,19 @@
 
 namespace App\Models;
 
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
-use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Database\Eloquent\Model;
 
-class User extends Authenticatable
+class Address extends Model
 {
-    use HasApiTokens, Notifiable;
-
     protected $fillable = [
-        'role_id', 'firebase_uid', 'name', 'email',
-        'phone', 'photo_url', 'password',
+        'user_id', 'recipient_name', 'phone', 'full_address',
+        'latitude', 'longitude', 'is_default',
     ];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $casts = ['is_default' => 'boolean'];
 
-    protected $casts = ['password' => 'hashed'];
-
-    public function role()
+    public function user()
     {
-        return $this->belongsTo(Role::class);
-    }
-
-    public function addresses()
-    {
-        return $this->hasMany(Address::class);
+        return $this->belongsTo(User::class);
     }
 }
