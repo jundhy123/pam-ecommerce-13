@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\Review\ReviewController;
 
 /*
 |--------------------------------------------------------------------------
@@ -10,8 +11,5 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-// Placeholder rute REST API Ulasan & Rating
-// Route::get('/products/{id}/reviews', [ReviewController::class, 'index']);
-// Route::middleware(['auth:sanctum'])->group(function () {
-//     Route::post('/products/{id}/reviews', [ReviewController::class, 'store']);
-// });
+Route::get('products/{product}/reviews', [ReviewController::class, 'index']);
+Route::post('products/{product}/reviews', [ReviewController::class, 'store']);

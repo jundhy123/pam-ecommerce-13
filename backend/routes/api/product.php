@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\Product\ProductController;
 
 /*
 |--------------------------------------------------------------------------
@@ -10,7 +11,4 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-// Placeholder rute REST API Kelola Produk (Admin)
-// Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
-//     Route::apiResource('/products', ProductController::class);
-// });
+Route::apiResource('products', ProductController::class);
