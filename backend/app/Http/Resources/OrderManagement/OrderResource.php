@@ -12,6 +12,10 @@ class OrderResource extends JsonResource
         return [
             'id' => $this->id,
             'status' => $this->status,
+            'courier' => $this->courier,
+            'shipping_address' => $this->shipping_address,
+            'subtotal' => $this->subtotal,
+            'shipping_cost' => $this->shipping_cost,
             'total' => $this->total,
             'tracking_number' => $this->tracking_number,
             'created_at' => $this->created_at,
@@ -22,8 +26,8 @@ class OrderResource extends JsonResource
             ]),
             'items' => $this->whenLoaded('items', fn () => $this->items->map(fn ($item) => [
                 'product_id' => $item->product_id,
-                'product_name' => $item->product?->name,
-                'quantity' => $item->quantity,
+                'product_name' => $item->product_name,
+                'quantity' => $item->qty,
                 'price' => $item->price,
             ])),
         ];

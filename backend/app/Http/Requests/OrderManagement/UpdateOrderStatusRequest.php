@@ -15,15 +15,15 @@ class UpdateOrderStatusRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'status' => ['required', Rule::in(['diproses', 'dikirim', 'selesai', 'dibatalkan'])],
-            'tracking_number' => ['required_if:status,dikirim', 'nullable', 'string', 'max:100'],
+            'status' => ['required', Rule::in(['Diproses', 'Dikirim', 'Selesai', 'Dibatalkan'])],
+            'tracking_number' => ['required_if:status,Dikirim', 'nullable', 'string', 'max:100'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'tracking_number.required_if' => 'Nomor resi wajib diisi saat status dikirim.',
+            'tracking_number.required_if' => 'Nomor resi wajib diisi saat status Dikirim.',
         ];
     }
 }

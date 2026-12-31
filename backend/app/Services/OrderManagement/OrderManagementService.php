@@ -3,6 +3,7 @@
 namespace App\Services\OrderManagement;
 
 use App\Models\Order;
+use App\Models\Product;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -11,10 +12,10 @@ class OrderManagementService
 {
     /** Perpindahan status yang diizinkan untuk Admin. */
     private const TRANSITIONS = [
-        'menunggu_pembayaran' => ['dibatalkan'],
-        'menunggu_verifikasi' => ['diproses', 'dibatalkan'],
-        'diproses' => ['dikirim', 'dibatalkan'],
-        'dikirim' => ['selesai'],
+        'Menunggu Pembayaran' => ['Dibatalkan'],
+        'Menunggu Verifikasi' => ['Diproses', 'Dibatalkan'],
+        'Diproses' => ['Dikirim', 'Dibatalkan'],
+        'Dikirim' => ['Selesai'],
     ];
 
     public function list(?string $status, int $perPage = 15): LengthAwarePaginator
@@ -27,13 +28,13 @@ class OrderManagementService
 
     public function find(int $id): Order
     {
-        return Order::with(['user', 'items.product'])->findOrFail($id);
+        return Order::with(['user', 'items'])->findOrFail($id);
     }
 
     public function updateStatus(int $id, string $status, ?string $trackingNumber): Order
     {
         return DB::transaction(function () use ($id, $status, $trackingNumber) {
-            $order = Order::with('items.product')->lockForUpdate()->findOrFail($id);
+            $order = Order::with('items')->lockForUpdate()->findOrFail($id);
 
             $allowed = self::TRANSITIONS[$order->status] ?? [];
             if (! in_array($status, $allowed, true)) {
@@ -42,20 +43,20 @@ class OrderManagementService
                 ]);
             }
 
-            if ($status === 'dibatalkan') {
+            if ($status === 'Dibatalkan') {
                 foreach ($order->items as $item) {
-                    $item->product?->increment('stock', $item->quantity);
+                    Product::whereKey($item->product_id)->increment('stock', $item->qty);
                 }
             }
 
-            if ($status === 'dikirim') {
+            if ($status === 'Dikirim') {
                 $order->tracking_number = $trackingNumber;
             }
 
             $order->status = $status;
             $order->save();
 
-            return $order->load(['user', 'items.product']);
+            return $order->load(['user', 'items']);
         });
     }
 }
