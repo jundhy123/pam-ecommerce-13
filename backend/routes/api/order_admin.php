@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\OrderManagement\OrderManagementController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -10,8 +11,8 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-// Placeholder rute REST API Manajamen Pesanan Admin
-// Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
-//     Route::get('/admin/orders', [OrderManagementController::class, 'index']);
-//     Route::put('/admin/orders/{id}/status', [OrderManagementController::class, 'updateStatus']);
-// });
+Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(function () {
+    Route::get('/orders', [OrderManagementController::class, 'index']);
+    Route::get('/orders/{id}', [OrderManagementController::class, 'show']);
+    Route::put('/orders/{id}/status', [OrderManagementController::class, 'updateStatus']);
+});
