@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\Catalog\CatalogController;
 
 /*
 |--------------------------------------------------------------------------
@@ -10,7 +11,5 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-// Placeholder rute REST API Katalog dan Detail Produk
-// Route::get('/catalog/products', [CatalogController::class, 'index']);
-// Route::get('/catalog/products/{id}', [CatalogController::class, 'show']);
-// Route::get('/catalog/categories', [CatalogController::class, 'categories']);
+Route::get('catalog/products', [CatalogController::class, 'index']);
+Route::get('catalog/products/{product}', [CatalogController::class, 'show']);

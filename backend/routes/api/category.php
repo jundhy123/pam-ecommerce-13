@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-
+use App\Http\Controllers\Api\Category\CategoryController;
 /*
 |--------------------------------------------------------------------------
 | F03 - Kelola Kategori Produk Routes
@@ -14,3 +14,4 @@ use Illuminate\Support\Facades\Route;
 // Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
 //     Route::apiResource('/categories', CategoryController::class);
 // });
+Route::apiResource('categories', CategoryController::class);
