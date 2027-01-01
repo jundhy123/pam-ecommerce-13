@@ -2,42 +2,90 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/motion/wfash_motion.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../auth/data/auth_service.dart';
 import '../../data/models/fashion_product.dart';
 import '../../data/repositories/demo_catalog.dart';
 import '../../../cart/cart_database.dart';
 import '../../../cart/cart_item.dart';
+import '../../../checkout/checkout_page.dart';
+import '../../data/repositories/catalog_api_service.dart';
 
-class DetailScreen extends StatelessWidget {
+class DetailScreen extends StatefulWidget {
   const DetailScreen({
     super.key,
     required this.product,
     required this.catalog,
     this.heroTag,
+    this.onCartChanged,
   });
   final FashionProduct product;
   final DemoCatalog catalog;
   final Object? heroTag;
+  final VoidCallback? onCartChanged;
+
+  @override
+  State<DetailScreen> createState() => _DetailScreenState();
+}
+
+class _DetailScreenState extends State<DetailScreen> {
+  final _api = CatalogApiService();
+  List<Map<String, dynamic>> _reviews = [];
+  bool _loadingReviews = true;
+  String? _reviewError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadReviews();
+  }
+
+  Future<void> _loadReviews() async {
+    try {
+      final reviews = await _api.getReviews(widget.product.id);
+      if (!mounted) return;
+      setState(() {
+        _reviews = reviews;
+        _loadingReviews = false;
+        _reviewError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadingReviews = false;
+        _reviewError = error.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
 
   Widget productImage(BuildContext context) {
+    final product = widget.product;
+    final isRemoteImage = Uri.tryParse(product.image)?.hasScheme == true;
     final image = ClipRRect(
       borderRadius: BorderRadius.circular(22),
       child: AspectRatio(
         aspectRatio: 1.12,
-        child: WfashImage('assets/images/${product.image}'),
+        child: isRemoteImage
+            ? Image.network(
+                product.image,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) =>
+                    const Icon(Icons.image_not_supported_outlined),
+              )
+            : WfashImage('assets/images/${product.image}'),
       ),
     );
-    if (heroTag == null || WfashMotion.reduced(context)) return image;
-    return Hero(tag: heroTag!, child: image);
+    if (widget.heroTag == null || WfashMotion.reduced(context)) return image;
+    return Hero(tag: widget.heroTag!, child: image);
   }
 
-  Future<void> writeReview(BuildContext context) async {
+  Future<void> writeReview() async {
     final controller = TextEditingController();
     var rating = 5;
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Tulis ulasan demo'),
+          title: const Text('Tulis ulasan'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -80,13 +128,36 @@ class DetailScreen extends StatelessWidget {
       ),
     );
     if (result == true && controller.text.trim().isNotEmpty) {
-      catalog.addReview(product.id, rating, controller.text.trim());
+      try {
+        await _api.createReview(
+          widget.product.id,
+          rating: rating,
+          comment: controller.text.trim(),
+        );
+        await _loadReviews();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Ulasan berhasil dikirim.')),
+          );
+        }
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(error.toString().replaceFirst('Exception: ', '')),
+            ),
+          );
+        }
+      }
     }
     controller.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final product = widget.product;
+    final catalog = widget.catalog;
+    return Scaffold(
     bottomNavigationBar: SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
@@ -94,28 +165,62 @@ class DetailScreen extends StatelessWidget {
           listenable: catalog,
           builder: (context, _) {
             final full = (catalog.cart[product.id] ?? 0) >= product.stock;
-            return FilledButton.icon(
-              onPressed: full
-                  ? null
-                  : () async {
-                      catalog.addToCart(product.id);
-                      await CartDatabase.instance.add(wfashUserId, CartItem(
-                        productId: product.id,
-                        name: product.name,
-                        price: product.price,
-                        qty: 1,
-                      ));
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Produk ditambahkan ke keranjang'),
-                        ),
-                      );
-                    },
-              icon: const Icon(Icons.shopping_bag_outlined),
-              label: Text(
-                full ? 'Stok sudah masuk keranjang' : 'Tambah ke keranjang',
-              ),
+            return Row(
+              children: [
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(54, 52),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  onPressed: full
+                      ? null
+                      : () async {
+                          catalog.addToCart(product.id);
+                          await CartDatabase.instance.add(
+                            AuthService.cartUserId,
+                            CartItem(
+                              productId: product.id,
+                              name: product.name,
+                              price: product.price,
+                              qty: 1,
+                            ),
+                          );
+                          widget.onCartChanged?.call();
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Produk ditambahkan ke keranjang'),
+                            ),
+                          );
+                        },
+                  child: const Icon(Icons.add_shopping_cart_rounded, size: 21),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: WfashGradientButton(
+                    label: product.stock <= 0 ? 'Stok Habis' : 'Beli Langsung',
+                    onPressed: product.stock <= 0
+                        ? null
+                        : () => Navigator.push(
+                              context,
+                              WfashPageRoute(
+                                context: context,
+                                builder: (_) => CheckoutPage(
+                                  userId: AuthService.cartUserId,
+                                  items: [
+                                    CartItem(
+                                      productId: product.id,
+                                      name: product.name,
+                                      price: product.price,
+                                      qty: 1,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                  ),
+                ),
+              ],
             );
           },
         ),
@@ -211,43 +316,45 @@ class DetailScreen extends StatelessWidget {
                   ),
                 ),
                 const Icon(Icons.star_rounded, color: charcoal),
-                Text('${product.rating.toStringAsFixed(1)} demo'),
+                Text(product.rating.toStringAsFixed(1)),
               ],
             ),
-            AnimatedBuilder(
-              animation: catalog,
-              builder: (context, _) {
-                final reviews = catalog.reviews[product.id] ?? [];
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (reviews.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 12),
-                        child: Text('Belum ada ulasan tambahan di sesi ini.'),
-                      ),
-                    for (final review in reviews)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const CircleAvatar(
-                          child: Icon(Icons.person_outline),
-                        ),
-                        title: Text(review),
-                      ),
-                    OutlinedButton.icon(
-                      onPressed: () => writeReview(context),
-                      icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Tulis ulasan demo'),
-                    ),
-                  ],
-                );
-              },
+            if (_loadingReviews)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: LinearProgressIndicator(),
+              )
+            else if (_reviewError != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text('Ulasan belum dapat dimuat: $_reviewError'),
+              )
+            else if (_reviews.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text('Belum ada ulasan untuk produk ini.'),
+              ),
+            for (final review in _reviews)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const CircleAvatar(
+                  child: Icon(Icons.person_outline),
+                ),
+                title: Text(review['user']?['name']?.toString() ?? 'Pelanggan'),
+                subtitle: Text(review['comment']?.toString() ?? ''),
+                trailing: Text('★ ${review['rating']}'),
+              ),
+            OutlinedButton.icon(
+              onPressed: _loadingReviews ? null : writeReview,
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Tulis ulasan'),
             ),
           ],
         ),
       ),
     ),
   );
+  }
 }
 
 class _Info extends StatelessWidget {

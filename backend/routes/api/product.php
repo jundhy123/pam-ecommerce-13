@@ -11,4 +11,7 @@ use App\Http\Controllers\Api\Product\ProductController;
 |--------------------------------------------------------------------------
 */
 
-Route::apiResource('products', ProductController::class);
+Route::get('products', [ProductController::class, 'index']);
+Route::get('products/{product}', [ProductController::class, 'show']);
+Route::middleware(['auth:sanctum', 'role:admin'])->apiResource('products', ProductController::class)
+    ->except(['index', 'show']);

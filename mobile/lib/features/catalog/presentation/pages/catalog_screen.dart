@@ -128,8 +128,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                             ),
                           ),
                           const Spacer(),
-                          const Text(
-                            'MODE DEMO',
+                          Text(
+                            widget.catalog.apiConnected ? 'KATALOG API' : 'MODE DEMO',
                             style: TextStyle(
                               color: charcoal,
                               fontSize: 11,
@@ -425,13 +425,22 @@ class ProductTile extends StatelessWidget {
   final Object? heroTag;
 
   Widget productImage(BuildContext context) {
+    final imageUrl = product.image;
+    final isRemoteImage = Uri.tryParse(imageUrl)?.hasScheme == true;
     final image = ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: Material(
         color: const Color(0xffe6e5de),
         child: InkWell(
           onTap: onOpen,
-          child: WfashImage('assets/images/${product.image}'),
+          child: isRemoteImage
+              ? Image.network(
+                  imageUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) =>
+                      const Icon(Icons.image_not_supported_outlined),
+                )
+              : WfashImage('assets/images/$imageUrl'),
         ),
       ),
     );
@@ -441,93 +450,93 @@ class ProductTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: const Color(0xfff9f6fc),
-      borderRadius: BorderRadius.circular(19),
-      border: Border.all(color: Colors.white),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(7),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                productImage(context),
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: Material(
-                    color: Colors.white,
-                    shape: const CircleBorder(),
-                    child: IconButton(
-                      tooltip: favorite
-                          ? 'Hapus dari favorit'
-                          : 'Tambahkan ke favorit',
-                      onPressed: onFavorite,
-                      icon: Icon(
-                        favorite
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        color: favorite ? wfashAccent : wfashText,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          InkWell(
-            onTap: onOpen,
-            child: Text(
-              product.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: wfashText,
-              ),
-            ),
-          ),
-          const SizedBox(height: 3),
-          Row(
+        decoration: BoxDecoration(
+          color: paper,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: line),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    productImage(context),
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Material(
+                        color: Colors.white.withValues(alpha: .92),
+                        shape: const CircleBorder(),
+                        child: IconButton(
+                          tooltip: favorite
+                              ? 'Hapus dari favorit'
+                              : 'Tambahkan ke favorit',
+                          onPressed: onFavorite,
+                          icon: Icon(
+                            favorite
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            color: favorite ? const Color(0xffc53030) : charcoal,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              InkWell(
+                onTap: onOpen,
                 child: Text(
-                  '${product.category} · ${product.size}',
+                  product.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: ink.withValues(alpha: .65),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
                   ),
                 ),
               ),
-              const Icon(Icons.star_rounded, size: 16, color: charcoal),
+              const SizedBox(height: 3),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${product.category} · ${product.size}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: muted),
+                    ),
+                  ),
+                  const Icon(Icons.star_rounded, size: 15, color: gold),
+                  const SizedBox(width: 2),
+                  Text(
+                    product.rating.toStringAsFixed(1),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: ink,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
               Text(
-                product.rating.toStringAsFixed(1),
+                rupiah(product.price),
                 style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 15.5,
+                  color: ink,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 3),
-          Text(
-            rupiah(product.price),
-            style: const TextStyle(
-              fontSize: 16,
-              color: wfashText,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+        ),
+      );
 }

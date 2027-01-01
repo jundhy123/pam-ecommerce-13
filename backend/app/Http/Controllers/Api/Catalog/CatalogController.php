@@ -21,7 +21,18 @@ class CatalogController extends Controller
             'sort' => 'nullable|in:latest,cheapest,bestselling',
         ]);
 
-        $query = Product::with('category')->withAvg('reviews', 'rating');
+        $query = Product::query()
+            ->select('products.*')
+            ->with('category')
+            ->withAvg('reviews', 'rating')
+            ->selectSub(
+                DB::table('order_items')
+                    ->join('orders', 'orders.id', '=', 'order_items.order_id')
+                    ->whereColumn('order_items.product_id', 'products.id')
+                    ->where('orders.status', 'Selesai')
+                    ->selectRaw('COALESCE(SUM(order_items.qty), 0)'),
+                'units_sold'
+            );
         if (!empty($filters['search'])) {
             $query->where('name', 'like', '%' . $filters['search'] . '%');
         }
@@ -42,15 +53,7 @@ class CatalogController extends Controller
                 $query->orderBy('price')->orderByDesc('id');
                 break;
             case 'bestselling':
-                $query->select('products.*')->withAvg('reviews', 'rating')
-                    ->selectSub(
-                        DB::table('order_items')
-                            ->join('orders', 'orders.id', '=', 'order_items.order_id')
-                            ->whereColumn('order_items.product_id', 'products.id')
-                            ->where('orders.status', 'Selesai')
-                            ->selectRaw('COALESCE(SUM(order_items.qty), 0)'),
-                        'units_sold'
-                    )->orderByDesc('units_sold')->orderByDesc('id');
+                $query->orderByDesc('units_sold')->orderByDesc('id');
                 break;
             default:
                 $query->latest()->orderByDesc('id');

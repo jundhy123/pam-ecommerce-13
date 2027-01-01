@@ -24,6 +24,8 @@ class Order extends Model
 
     protected $casts = ['pay_before' => 'datetime'];
 
+    public function user() { return $this->belongsTo(User::class); }
     public function items() { return $this->hasMany(OrderItem::class); }
     public function payments() { return $this->hasMany(Payment::class); }
+    public function statusHistories() { return $this->hasMany(OrderStatusHistory::class)->oldest(); }
 }

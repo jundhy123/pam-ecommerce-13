@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 
+import 'catalog_api_service.dart';
 import '../models/fashion_product.dart';
 
 class DemoCatalog extends ChangeNotifier {
+  final _api = CatalogApiService();
   final categories = <String>['Kaos', 'Kemeja', 'Hoodie', 'Denim', 'Jaket'];
   final products = <FashionProduct>[
     const FashionProduct(
@@ -123,6 +125,42 @@ class DemoCatalog extends ChangeNotifier {
   final cart = <int, int>{};
   final reviews = <int, List<String>>{};
   int _nextId = 9;
+  bool loadingRemote = false;
+  bool apiConnected = false;
+  String? remoteError;
+
+  Future<void> loadFromApi() async {
+    loadingRemote = true;
+    remoteError = null;
+    notifyListeners();
+
+    try {
+      final remoteCategories = await _api.getCategories();
+      final remoteProducts = await _api.getAllCatalogProducts();
+
+      categories
+        ..clear()
+        ..addAll(
+          remoteCategories
+              .map((category) => category['name']?.toString() ?? '')
+              .where((name) => name.isNotEmpty),
+        );
+      products
+        ..clear()
+        ..addAll(remoteProducts.map(FashionProduct.fromApi));
+      _nextId = products.fold<int>(
+            1,
+            (next, product) => product.id >= next ? product.id + 1 : next,
+          );
+      apiConnected = true;
+    } catch (error) {
+      apiConnected = false;
+      remoteError = error.toString().replaceFirst('Exception: ', '');
+    } finally {
+      loadingRemote = false;
+      notifyListeners();
+    }
+  }
 
   void addToCart(int id) {
     final product = products.where((p) => p.id == id).firstOrNull;

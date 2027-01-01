@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/glass_surface.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/wfash_popup.dart';
+import '../../../auth/data/auth_service.dart';
 import '../widgets/mascot_login_header.dart';
 
-/// Authentication UI preview. Account services can be connected here.
 class WfashAuthScreen extends StatefulWidget {
   const WfashAuthScreen({
     super.key,
@@ -22,55 +24,166 @@ class WfashAuthScreen extends StatefulWidget {
 
 class _WfashAuthScreenState extends State<WfashAuthScreen> {
   final form = GlobalKey<FormState>();
-  bool visible = false;
+  final nameController = TextEditingController();
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+  final authService = AuthService();
 
-  void submit() {
-    if (!(form.currentState?.validate() ?? false)) return;
-    if (widget.register) {
-      Navigator.of(context).pop(true);
-    } else {
-      widget.onEnter();
+  bool visible = false;
+  bool loading = false;
+  bool keepSignedIn = true;
+  String? emailError;
+  String? passwordError;
+
+  static final _emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
+
+  void _validateEmailLive(String value) {
+    final trimmed = value.trim();
+    setState(() {
+      if (trimmed.isEmpty) {
+        emailError = null;
+      } else if (!_emailRegex.hasMatch(trimmed)) {
+        emailError = 'Format email belum terlihat benar';
+      } else {
+        emailError = null;
+      }
+    });
+  }
+
+  void _validatePasswordLive(String value) {
+    setState(() {
+      if (value.isEmpty) {
+        passwordError = null;
+      } else if (value.length < 6) {
+        passwordError = 'Gunakan minimal 6 karakter';
+      } else {
+        passwordError = null;
+      }
+    });
+  }
+
+  Future<void> submit() async {
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+    setState(() {
+      emailError = _emailRegex.hasMatch(email)
+          ? null
+          : 'Format email belum terlihat benar';
+      passwordError =
+          password.length >= 6 ? null : 'Gunakan minimal 6 karakter';
+    });
+    if (emailError != null ||
+        passwordError != null ||
+        (widget.register && nameController.text.trim().isEmpty)) {
+      return;
+    }
+
+    setState(() => loading = true);
+
+    try {
+      if (widget.register) {
+        await authService.registerWithEmail(
+          name: nameController.text.trim(),
+          email: email,
+          password: password,
+        );
+        if (mounted) Navigator.of(context).pop(true);
+      } else {
+        await authService.signInWithEmail(email: email, password: password);
+        if (mounted) widget.onEnter();
+      }
+    } catch (error) {
+      if (mounted) {
+        await showWfashFeedback(
+          context: context,
+          title: 'Login Gagal',
+          message: _errorMessage(error),
+          tone: WfashPopupTone.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
     }
   }
 
-  Future<void> providerPreview(String provider) async {
-    final proceed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Masuk dengan $provider'),
-        content: Text(
-          'Ini pratinjau. Login $provider belum terhubung ke layanan akun tim.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Kembali'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Lanjut demo'),
-          ),
-        ],
-      ),
-    );
-    if (proceed == true && mounted) widget.onEnter();
+  Future<void> signInGoogle() async {
+    setState(() => loading = true);
+    try {
+      await authService.signInWithGoogle();
+      if (mounted) widget.onEnter();
+    } catch (error) {
+      if (mounted) {
+        await showWfashFeedback(
+          context: context,
+          title: 'Google Sign-In Gagal',
+          message: _errorMessage(error),
+          tone: WfashPopupTone.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
   }
 
-  Future<void> resetPreview() => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Pemulihan kata sandi'),
-      content: const Text(
-        'Pemulihan akun belum terhubung ke layanan tim. Email pemulihan belum dapat dikirim.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Kembali'),
-        ),
-      ],
-    ),
-  );
+  Future<void> resetPassword() async {
+    final email = emailController.text.trim();
+    if (!_emailRegex.hasMatch(email)) {
+      await showWfashFeedback(
+        context: context,
+        title: 'Email Belum Valid',
+        message: 'Isi alamat email yang valid terlebih dahulu.',
+        tone: WfashPopupTone.warning,
+      );
+      return;
+    }
+    setState(() => loading = true);
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      if (mounted) {
+        await showWfashFeedback(
+          context: context,
+          title: 'Tautan Terkirim',
+          message: 'Tautan pemulihan kata sandi telah dikirim ke $email.',
+          tone: WfashPopupTone.success,
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        await showWfashFeedback(
+          context: context,
+          title: 'Gagal Mengirim',
+          message: _errorMessage(error),
+          tone: WfashPopupTone.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  String _errorMessage(Object error) {
+    if (error is FirebaseAuthException) {
+      return switch (error.code) {
+        'email-already-in-use' => 'Email sudah terdaftar.',
+        'invalid-email' => 'Format email tidak valid.',
+        'weak-password' => 'Kata sandi terlalu lemah.',
+        'user-not-found' => 'Akun dengan email tersebut tidak ditemukan.',
+        'wrong-password' => 'Kata sandi salah.',
+        'invalid-credential' => 'Email atau kata sandi salah.',
+        'user-disabled' => 'Akun ini dinonaktifkan.',
+        _ => error.message ?? 'Autentikasi gagal.',
+      };
+    }
+    return error.toString().replaceFirst('Exception: ', '');
+  }
 
   Future<void> openRegister() async {
     final registered = await Navigator.of(context).push<bool>(
@@ -80,271 +193,290 @@ class _WfashAuthScreenState extends State<WfashAuthScreen> {
       ),
     );
     if (registered == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pratinjau pendaftaran selesai. Silakan masuk.'),
-        ),
+      await showWfashFeedback(
+        context: context,
+        title: 'Akun Berhasil Dibuat',
+        message: 'Silakan masuk menggunakan email dan kata sandimu.',
+        tone: WfashPopupTone.success,
       );
     }
   }
+
+  Widget _stagger(int i, Widget child) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: Duration(milliseconds: 340 + i * 70),
+        curve: Curves.easeOutCubic,
+        builder: (_, t, c) => Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, (1 - t) * 18),
+            child: c,
+          ),
+        ),
+        child: child,
+      );
 
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     return Scaffold(
-      backgroundColor: mascotHeader,
-      body: WfashBackdrop(
-        child: SafeArea(
-          bottom: false,
-          child: LayoutBuilder(
-            builder: (context, viewport) {
-              final width = math.min(viewport.maxWidth, 480.0);
-              final headerHeight = (width * .60).clamp(185.0, 260.0);
-              return Align(
-                alignment: Alignment.topCenter,
-                child: SizedBox(
-                  width: width,
-                  child: SingleChildScrollView(
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    child: Stack(
-                      children: [
-                        Positioned(
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          height: headerHeight,
-                          child: MascotLoginHeader(register: widget.register),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.only(top: headerHeight - 18),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: math.max(
-                                0,
-                                viewport.maxHeight - headerHeight + 18,
-                              ),
-                            ),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: .82),
-                                border: Border.all(color: Colors.white),
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(28),
-                                ),
-                              ),
-                              child: Padding(
-                                padding: EdgeInsets.fromLTRB(
-                                  24,
-                                  26,
-                                  24,
-                                  24 + bottomInset,
-                                ),
-                                child: _formContent(),
-                              ),
-                            ),
+      backgroundColor: creamBg,
+      body: LayoutBuilder(
+        builder: (context, viewport) {
+          final width = math.min(viewport.maxWidth, 500.0);
+          final headerHeight = (viewport.maxHeight * .33).clamp(220.0, 290.0);
+
+          return Center(
+            child: SizedBox(
+              width: width,
+              child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Green gradient rounded-bottom header
+                    SizedBox(
+                      height: headerHeight,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: MascotLoginHeader(register: widget.register),
                           ),
-                        ),
-                      ],
+                          if (widget.register)
+                            SafeArea(
+                              child: Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: IconButton(
+                                  onPressed: loading
+                                      ? null
+                                      : () => Navigator.pop(context),
+                                  icon: const Icon(
+                                    Icons.arrow_back_rounded,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        24,
+                        28,
+                        24,
+                        24 + bottomInset,
+                      ),
+                      child: Form(
+                        key: form,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _stagger(
+                              0,
+                              Text(
+                                widget.register ? 'Buat Akun' : 'Selamat Datang',
+                                style: const TextStyle(
+                                  color: ink,
+                                  fontSize: 27,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -.6,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 22),
+                            if (widget.register) ...[
+                              _stagger(
+                                1,
+                                TextFormField(
+                                  controller: nameController,
+                                  enabled: !loading,
+                                  decoration: const InputDecoration(
+                                    hintText: 'Nama lengkap',
+                                    prefixIcon:
+                                        Icon(Icons.person_outline_rounded),
+                                  ),
+                                  textInputAction: TextInputAction.next,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                            ],
+                            _stagger(
+                              2,
+                              TextFormField(
+                                controller: emailController,
+                                enabled: !loading,
+                                onChanged: _validateEmailLive,
+                                keyboardType: TextInputType.emailAddress,
+                                textInputAction: TextInputAction.next,
+                                decoration: InputDecoration(
+                                  hintText: 'Email',
+                                  prefixIcon:
+                                      const Icon(Icons.mail_outline_rounded),
+                                  errorText: emailError,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            _stagger(
+                              3,
+                              TextFormField(
+                                controller: passwordController,
+                                enabled: !loading,
+                                obscureText: !visible,
+                                onChanged: _validatePasswordLive,
+                                onFieldSubmitted: (_) => submit(),
+                                decoration: InputDecoration(
+                                  hintText: 'Kata sandi',
+                                  prefixIcon:
+                                      const Icon(Icons.lock_outline_rounded),
+                                  errorText: passwordError,
+                                  suffixIcon: IconButton(
+                                    onPressed: loading
+                                        ? null
+                                        : () =>
+                                            setState(() => visible = !visible),
+                                    icon: Icon(
+                                      visible
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                      color: muted,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            if (!widget.register)
+                              _stagger(
+                                4,
+                                Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 24,
+                                      height: 24,
+                                      child: Checkbox(
+                                        value: keepSignedIn,
+                                        activeColor: limeAccent,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        onChanged: (v) => setState(
+                                          () => keepSignedIn = v ?? true,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    const Text(
+                                      'Tetap masuk',
+                                      style: TextStyle(
+                                        color: ink,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    TextButton(
+                                      onPressed: loading ? null : resetPassword,
+                                      child: const Text('Lupa Kata Sandi?'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            const SizedBox(height: 18),
+                            _stagger(
+                              5,
+                              WfashGradientButton(
+                                label: widget.register ? 'Daftar' : 'Masuk',
+                                loading: loading,
+                                onPressed: submit,
+                              ),
+                            ),
+                            if (!widget.register) ...[
+                              const SizedBox(height: 22),
+                              _stagger(
+                                6,
+                                const Row(
+                                  children: [
+                                    Expanded(child: Divider(color: line)),
+                                    Padding(
+                                      padding:
+                                          EdgeInsets.symmetric(horizontal: 12),
+                                      child: Text(
+                                        'Atau lanjut dengan',
+                                        style: TextStyle(
+                                          color: muted,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(child: Divider(color: line)),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              _stagger(
+                                7,
+                                OutlinedButton.icon(
+                                  onPressed: loading ? null : signInGoogle,
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size.fromHeight(52),
+                                    backgroundColor: paper,
+                                    side: const BorderSide(color: line),
+                                  ),
+                                  icon: const Text(
+                                    'G',
+                                    style: TextStyle(
+                                      color: Color(0xff4285f4),
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                  label: const Text(
+                                    'Google',
+                                    style: TextStyle(
+                                      color: ink,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  const Text(
+                                    'Belum punya akun? ',
+                                    style: TextStyle(color: muted),
+                                  ),
+                                  GestureDetector(
+                                    onTap: loading ? null : openRegister,
+                                    child: const Text(
+                                      'Daftar',
+                                      style: TextStyle(
+                                        color: greenMid,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              );
-            },
-          ),
-        ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
-
-  Widget _formContent() => Theme(
-    data: Theme.of(context).copyWith(
-      colorScheme: Theme.of(context).colorScheme.copyWith(
-        primary: mascotNavy,
-        onPrimary: Colors.white,
-        secondary: mascotPurple,
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: mascotField,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 18,
-          vertical: 17,
-        ),
-        prefixIconColor: mascotPurple,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: mascotPurple, width: 1.5),
-        ),
-      ),
-    ),
-    child: Form(
-      key: form,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (widget.register)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: IconButton(
-                tooltip: 'Kembali',
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.arrow_back_rounded),
-              ),
-            ),
-          Text(
-            widget.register ? 'Buat akun' : 'Masuk ke WFASH',
-            style: const TextStyle(
-              color: mascotNavy,
-              fontSize: 27,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -.7,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            widget.register
-                ? 'Daftar untuk mulai menjelajahi koleksi.'
-                : 'Selamat datang kembali.',
-            style: const TextStyle(color: Color(0xff625c70), fontSize: 15),
-          ),
-          const SizedBox(height: 22),
-          if (widget.register) ...[
-            TextFormField(
-              decoration: const InputDecoration(
-                labelText: 'Nama',
-                prefixIcon: Icon(Icons.person_outline_rounded),
-              ),
-              textInputAction: TextInputAction.next,
-              validator: (v) =>
-                  v == null || v.trim().isEmpty ? 'Nama wajib diisi' : null,
-            ),
-            const SizedBox(height: 12),
-          ],
-          TextFormField(
-            decoration: const InputDecoration(
-              labelText: 'Email',
-              prefixIcon: Icon(Icons.mail_outline_rounded),
-            ),
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.next,
-            validator: (v) => v == null || !v.contains('@')
-                ? 'Masukkan email yang valid'
-                : null,
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            obscureText: !visible,
-            decoration: InputDecoration(
-              labelText: 'Kata sandi',
-              prefixIcon: const Icon(Icons.lock_outline_rounded),
-              suffixIcon: IconButton(
-                tooltip: visible ? 'Sembunyikan' : 'Tampilkan',
-                onPressed: () => setState(() => visible = !visible),
-                icon: Icon(
-                  visible
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                ),
-              ),
-            ),
-            validator: (v) =>
-                v == null || v.length < 6 ? 'Minimal 6 karakter' : null,
-            onFieldSubmitted: (_) => submit(),
-          ),
-          if (!widget.register)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: resetPreview,
-                child: const Text('Lupa kata sandi?'),
-              ),
-            )
-          else
-            const SizedBox(height: 20),
-          FilledButton(
-            onPressed: submit,
-            style: FilledButton.styleFrom(
-              backgroundColor: mascotNavy,
-              foregroundColor: Colors.white,
-              minimumSize: const Size.fromHeight(50),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
-            ),
-            child: Text(widget.register ? 'Daftar' : 'Masuk'),
-          ),
-          if (!widget.register) ...[
-            const SizedBox(height: 19),
-            const Row(
-              children: [
-                Expanded(child: Divider(color: Color(0xffe0dce9))),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    'Atau lanjut dengan',
-                    style: TextStyle(color: Color(0xff625c70), fontSize: 13),
-                  ),
-                ),
-                Expanded(child: Divider(color: Color(0xffe0dce9))),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => providerPreview('Google'),
-                    icon: const Text(
-                      'G',
-                      style: TextStyle(
-                        color: Color(0xff4285f4),
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    label: const Text('Google'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => providerPreview('Apple'),
-                    icon: const Icon(Icons.apple, size: 20),
-                    label: const Text('Apple'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                const Text(
-                  'Belum punya akun?',
-                  style: TextStyle(color: Color(0xff625c70)),
-                ),
-                TextButton(
-                  onPressed: openRegister,
-                  child: const Text('Daftar'),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 4),
-          const Text(
-            'Mode demo · layanan akun belum terhubung',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xff625c70), fontSize: 12),
-          ),
-        ],
-      ),
-    ),
-  );
 }

@@ -39,11 +39,13 @@ class PaymentController extends Controller
 
             if ($data['status'] === 'approved') {
                 $payment->order->update(['status' => Order::PROCESSING]);
+                $payment->order->statusHistories()->create(['status' => Order::PROCESSING, 'note' => 'Pembayaran disetujui']);
             } else {
                 $payment->order->update([
                     'status' => Order::WAITING_PAYMENT,
                     'pay_before' => now()->addDay(),
                 ]);
+                $payment->order->statusHistories()->create(['status' => Order::WAITING_PAYMENT, 'note' => $data['note'] ?? 'Pembayaran ditolak']);
             }
         });
 

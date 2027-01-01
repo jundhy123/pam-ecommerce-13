@@ -24,21 +24,35 @@ class AuthController extends Controller
             return response()->json(['message' => 'Token Firebase tidak valid'], 401);
         }
 
-        $customerRole = Role::firstOrCreate(['name' => 'customer']);
+        $email = strtolower(trim($claims->email ?? ''));
+        $adminEmails = array_filter(array_map(
+            static fn (string $value): string => strtolower(trim($value)),
+            explode(',', (string) config('pam.admin_emails', ''))
+        ));
+        $isConfiguredAdmin = $email !== ''
+            && ($claims->email_verified ?? false) === true
+            && in_array($email, $adminEmails, true);
+        $role = Role::firstOrCreate([
+            'name' => $isConfiguredAdmin ? 'admin' : 'customer',
+        ]);
 
         $user = User::where('firebase_uid', $claims->sub)->first()
             ?? User::where('email', $claims->email ?? null)->first();
 
         if (! $user) {
             $user = User::create([
-                'role_id' => $customerRole->id,
+                'role_id' => $role->id,
                 'firebase_uid' => $claims->sub,
                 'name' => $claims->name ?? explode('@', $claims->email ?? 'user')[0],
-                'email' => $claims->email ?? null,
+                'email' => $email !== '' ? $email : null,
                 'photo_url' => $claims->picture ?? null,
             ]);
         } elseif (! $user->firebase_uid) {
             $user->update(['firebase_uid' => $claims->sub]);
+        }
+
+        if ($isConfiguredAdmin && $user->role_id !== $role->id) {
+            $user->update(['role_id' => $role->id]);
         }
 
         return response()->json([

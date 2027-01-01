@@ -1,0 +1,3 @@
+name: wfash_splash
+output:
+  dir: build

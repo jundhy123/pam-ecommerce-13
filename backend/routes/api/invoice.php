@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-// Placeholder rute REST API Invoice PDF
-// Route::middleware(['auth:sanctum'])->group(function () {
-//     Route::get('/orders/{id}/invoice', [InvoiceController::class, 'downloadPdf']);
-// });
+use App\Http\Controllers\Api\Invoice\InvoiceController;
+
+Route::middleware('auth:sanctum')->get('/orders/{order}/invoice', [InvoiceController::class, 'downloadPdf']);

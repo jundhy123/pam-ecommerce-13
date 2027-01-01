@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-// Placeholder rute REST API Dashboard Penjualan Admin
-// Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
-//     Route::get('/admin/dashboard/summary', [DashboardController::class, 'summary']);
-//     Route::get('/admin/dashboard/sales-report', [DashboardController::class, 'salesReport']);
-// });
+use App\Http\Controllers\Api\Dashboard\DashboardController;
+
+Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin/dashboard')->group(function () {
+    Route::get('/summary', [DashboardController::class, 'summary']);
+    Route::get('/sales-report', [DashboardController::class, 'salesReport']);
+});

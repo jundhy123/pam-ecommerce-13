@@ -20,7 +20,7 @@ class OrderManagementService
 
     public function list(?string $status, int $perPage = 15): LengthAwarePaginator
     {
-        return Order::with('user')
+        return Order::with(['user', 'items'])
             ->when($status, fn ($query) => $query->where('status', $status))
             ->latest()
             ->paginate($perPage);
@@ -55,6 +55,10 @@ class OrderManagementService
 
             $order->status = $status;
             $order->save();
+            $order->statusHistories()->create([
+                'status' => $status,
+                'note' => $status === 'Dikirim' ? 'Nomor resi: '.$trackingNumber : null,
+            ]);
 
             return $order->load(['user', 'items']);
         });

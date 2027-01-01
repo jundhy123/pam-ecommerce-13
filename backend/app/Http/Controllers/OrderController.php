@@ -55,6 +55,7 @@ class OrderController extends Controller
                 'status' => Order::WAITING_PAYMENT,
                 'pay_before' => now()->addDay(),
             ]);
+            $order->statusHistories()->create(['status' => Order::WAITING_PAYMENT, 'note' => 'Pesanan dibuat']);
 
             foreach ($wanted as $id => $qty) {
                 $p = $products[$id];

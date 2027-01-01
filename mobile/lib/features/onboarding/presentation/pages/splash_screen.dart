@@ -1,7 +1,6 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../widgets/mascot_login_header.dart';
 
 class WfashSplash extends StatefulWidget {
@@ -15,25 +14,28 @@ class WfashSplash extends StatefulWidget {
 class _WfashSplashState extends State<WfashSplash>
     with SingleTickerProviderStateMixin {
   late final AnimationController controller;
-  late final Animation<double> mascotIn;
-  late final Animation<double> brandIn;
+  late final Animation<double> emblemIn;
+  late final Animation<double> logoIn;
+  late final Animation<double> taglineIn;
   bool finished = false;
 
   @override
   void initState() {
     super.initState();
-    controller =
-        AnimationController(
-          vsync: this,
-          duration: const Duration(milliseconds: 2700),
-        )..addStatusListener((status) {
-          if (status == AnimationStatus.completed) finish();
-        });
-    mascotIn = controller.drive(
-      CurveTween(curve: const Interval(0, .48, curve: Curves.easeOutCubic)),
+    controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2200),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) finish();
+      });
+    emblemIn = controller.drive(
+      CurveTween(curve: const Interval(0.0, 0.30, curve: Curves.easeOutCubic)),
     );
-    brandIn = controller.drive(
-      CurveTween(curve: const Interval(.22, .67, curve: Curves.easeInOutSine)),
+    logoIn = controller.drive(
+      CurveTween(curve: const Interval(0.14, 0.48, curve: Curves.easeOutCubic)),
+    );
+    taglineIn = controller.drive(
+      CurveTween(curve: const Interval(0.28, 0.62, curve: Curves.easeOutCubic)),
     );
     controller.forward();
   }
@@ -56,103 +58,113 @@ class _WfashSplashState extends State<WfashSplash>
       WidgetsBinding.instance.addPostFrameCallback((_) => finish());
     }
     return Scaffold(
-      backgroundColor: mascotHeader,
+      backgroundColor: creamBg,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const RepaintBoundary(
-            child: CustomPaint(painter: MascotBackdropPainter()),
-          ),
-          SafeArea(
-            child: Center(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final size = math.min(
-                    310.0,
-                    math.min(
-                      constraints.maxWidth * .70,
-                      constraints.maxHeight * .48,
-                    ),
-                  );
-                  return Column(
-                    key: const ValueKey('wfash-mascot-stage'),
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      FadeTransition(
-                        opacity: mascotIn,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(0, .025),
-                            end: Offset.zero,
-                          ).animate(mascotIn),
-                          child: ScaleTransition(
-                            scale: Tween<double>(
-                              begin: .96,
-                              end: 1,
-                            ).animate(mascotIn),
-                            child: SizedBox(
-                              width: size,
-                              height: size * 1.13,
-                              child: Stack(
-                                alignment: Alignment.bottomCenter,
-                                children: [
-                                  SizedBox(
-                                    width: size * .76,
-                                    height: size * .045,
-                                    child: const CustomPaint(
-                                      painter: _GroundShadow(),
-                                    ),
-                                  ),
-                                  Semantics(
-                                    label: 'Maskot panter WFASH',
-                                    image: true,
-                                    child: Image.asset(
-                                      'assets/mascot/signature/fashion_panther.png',
-                                      fit: BoxFit.contain,
-                                      filterQuality: FilterQuality.medium,
-                                      excludeFromSemantics: true,
-                                    ),
+          Center(
+            child: Column(
+              key: const ValueKey('wfash-foodie-splash'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Illustration with soft lime glow behind
+                FadeTransition(
+                  opacity: emblemIn,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, .12),
+                      end: Offset.zero,
+                    ).animate(emblemIn),
+                    child: ScaleTransition(
+                      scale: Tween<double>(begin: .85, end: 1).animate(emblemIn),
+                      child: SizedBox(
+                        width: 196,
+                        height: 196,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Container(
+                              width: 170,
+                              height: 170,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: tintPeach,
+                              ),
+                            ),
+                            Container(
+                              width: 126,
+                              height: 126,
+                              decoration: BoxDecoration(
+                                gradient: wfashTerracottaGradient,
+                                borderRadius: BorderRadius.circular(36),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: terracotta.withValues(alpha: .32),
+                                    blurRadius: 28,
+                                    offset: const Offset(0, 14),
                                   ),
                                 ],
                               ),
+                              child: const Icon(
+                                Icons.shopping_bag_rounded,
+                                color: Colors.white,
+                                size: 62,
+                              ),
                             ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      FadeTransition(
-                        opacity: brandIn,
-                        child: const Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            MascotWordmark(size: 38),
-                            SizedBox(height: 10),
-                            Text(
-                              'FASHION • STYLE • LIFESTYLE',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: mascotNavy,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1,
+                            // Soft ground shadow oval
+                            Positioned(
+                              bottom: 12,
+                              child: Container(
+                                width: 112,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: oliveDark.withValues(alpha: .12),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ],
-                  );
-                },
-              ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FadeTransition(
+                  opacity: logoIn,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, .2),
+                      end: Offset.zero,
+                    ).animate(logoIn),
+                    child: const WfashWordmark(size: 44),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                FadeTransition(
+                  opacity: taglineIn,
+                  child: const Text(
+                    'Fashion pilihan, dikirim cepat',
+                    style: TextStyle(
+                      color: muted,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           SafeArea(
             child: Align(
               alignment: Alignment.topRight,
-              child: TextButton(
-                onPressed: finish,
-                style: TextButton.styleFrom(foregroundColor: mascotNavy),
-                child: const Text('Lewati'),
+              child: Padding(
+                padding: const EdgeInsets.only(right: 16, top: 8),
+                child: TextButton(
+                  onPressed: finish,
+                  style: TextButton.styleFrom(foregroundColor: muted),
+                  child: const Text('Lewati'),
+                ),
               ),
             ),
           ),
@@ -160,22 +172,4 @@ class _WfashSplashState extends State<WfashSplash>
       ),
     );
   }
-}
-
-class _GroundShadow extends CustomPainter {
-  const _GroundShadow();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width < 4 || size.height < 4) return;
-    canvas.drawOval(
-      Rect.fromLTWH(2, 2, size.width - 4, size.height - 4),
-      Paint()
-        ..color = mascotPurple.withValues(alpha: .18)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _GroundShadow oldDelegate) => false;
 }

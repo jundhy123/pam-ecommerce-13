@@ -12,4 +12,4 @@ use App\Http\Controllers\Api\Review\ReviewController;
 */
 
 Route::get('products/{product}/reviews', [ReviewController::class, 'index']);
-Route::post('products/{product}/reviews', [ReviewController::class, 'store']);
+Route::middleware('auth:sanctum')->post('products/{product}/reviews', [ReviewController::class, 'store']);

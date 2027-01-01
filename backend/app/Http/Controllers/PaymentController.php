@@ -33,6 +33,7 @@ class PaymentController extends Controller
                 'proof_path' => $path,
             ]);
             $order->update(['status' => Order::WAITING_VERIFY]);
+            $order->statusHistories()->create(['status' => Order::WAITING_VERIFY, 'note' => 'Bukti pembayaran dikirim']);
             return $payment;
         });
 

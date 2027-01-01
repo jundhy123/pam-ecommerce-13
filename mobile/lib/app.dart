@@ -1,13 +1,16 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'core/motion/wfash_motion.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/glass_surface.dart';
+import 'core/widgets/wfash_motion_widgets.dart';
+import 'features/auth/data/auth_service.dart';
+import 'features/cart/cart_database.dart';
+import 'features/cart/cart_page.dart';
 import 'features/catalog/data/repositories/demo_catalog.dart';
 import 'features/catalog/presentation/pages/account_pages.dart';
 import 'features/catalog/presentation/pages/marketplace_screen.dart';
-import 'features/cart/cart_database.dart';
-import 'features/cart/cart_page.dart';
 import 'features/onboarding/presentation/pages/auth_screen.dart';
 import 'features/onboarding/presentation/pages/splash_screen.dart';
 
@@ -20,51 +23,67 @@ class WfashApp extends StatefulWidget {
 
 class _WfashAppState extends State<WfashApp> {
   int stage = 0;
+
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'WFASH',
-    debugShowCheckedModeBanner: false,
-    theme: wfashTheme(),
-    home: Builder(
-      builder: (context) => AnimatedSwitcher(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 650),
-        switchInCurve: Curves.easeInOutSine,
-        switchOutCurve: Curves.easeInOutSine,
-        transitionBuilder: _stageTransition,
-        child: switch (stage) {
-          0 => WfashSplash(
-            key: const ValueKey('splash'),
-            onComplete: () => setState(() => stage = 1),
+        title: 'WFASH',
+        debugShowCheckedModeBanner: false,
+        theme: wfashTheme(),
+        home: Builder(
+          builder: (context) => AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 520),
+            switchInCurve: Curves.easeInOutSine,
+            switchOutCurve: Curves.easeInOutSine,
+            transitionBuilder: _stageTransition,
+            child: switch (stage) {
+              0 => WfashSplash(
+                  key: const ValueKey('splash'),
+                  onComplete: () async {
+                    final hasSession = await AuthService.hasSavedSession();
+
+                    if (mounted) {
+                      setState(() => stage = hasSession ? 2 : 1);
+                    }
+                  },
+                ),
+              1 => WfashAuthScreen(
+                  key: const ValueKey('login'),
+                  onEnter: () => setState(() => stage = 2),
+                ),
+              _ => StudioShell(
+                  key: const ValueKey('studio'),
+                  onLogout: () => setState(() => stage = 1),
+                ),
+            },
           ),
-          1 => WfashAuthScreen(
-            key: const ValueKey('login'),
-            onEnter: () => setState(() => stage = 2),
-          ),
-          _ => const StudioShell(key: ValueKey('studio')),
-        },
-      ),
-    ),
-  );
+        ),
+      );
 
   Widget _stageTransition(Widget child, Animation<double> animation) {
-    // Keep the emblem still while the login settles gently into place.
     final content = child.key == const ValueKey('login')
         ? SlideTransition(
             position: Tween<Offset>(
-              begin: const Offset(0, .012),
+              begin: const Offset(0, .015),
               end: Offset.zero,
             ).animate(animation),
             child: child,
           )
         : child;
+
     return FadeTransition(opacity: animation, child: content);
   }
 }
 
 class StudioShell extends StatefulWidget {
-  const StudioShell({super.key});
+  const StudioShell({
+    super.key,
+    required this.onLogout,
+  });
+
+  final VoidCallback onLogout;
+
   @override
   State<StudioShell> createState() => _StudioShellState();
 }
@@ -73,14 +92,68 @@ class _StudioShellState extends State<StudioShell> {
   final catalog = DemoCatalog();
   final searchFocus = FocusNode();
   int tab = 0;
+  int cartCount = 0;
+  bool isAdmin = false;
+  String userName = 'Pelanggan WFASH';
+  String userEmail = '';
 
-  void openCart() {
-    Navigator.of(context).push(
+  @override
+  void initState() {
+    super.initState();
+    catalog.loadFromApi();
+    _loadAccountInfo();
+    _refreshCartCount();
+  }
+
+  Future<void> _loadAccountInfo() async {
+    final firebaseUser = FirebaseAuth.instance.currentUser;
+    if (firebaseUser != null && mounted) {
+      setState(() {
+        if ((firebaseUser.displayName ?? '').trim().isNotEmpty) {
+          userName = firebaseUser.displayName!.trim();
+        }
+        userEmail = firebaseUser.email ?? '';
+      });
+    }
+
+    try {
+      final profile = await AuthService().getCurrentProfile();
+      final role = profile['role'];
+      final roleName = role is Map
+          ? role['name']?.toString().toLowerCase() ?? ''
+          : role?.toString().toLowerCase() ?? '';
+      final remoteName = profile['name']?.toString().trim() ?? '';
+      final remoteEmail = profile['email']?.toString().trim() ?? '';
+      if (!mounted) return;
+      setState(() {
+        isAdmin = roleName == 'admin';
+        if (remoteName.isNotEmpty) userName = remoteName;
+        if (remoteEmail.isNotEmpty) userEmail = remoteEmail;
+      });
+    } catch (_) {
+      if (mounted) setState(() => isAdmin = false);
+    }
+  }
+
+  Future<void> _refreshCartCount() async {
+    try {
+      final items = await CartDatabase.instance.getItems(AuthService.cartUserId);
+      final totalQty = items.fold<int>(0, (sum, item) => sum + item.qty);
+      if (!mounted) return;
+      setState(() => cartCount = totalQty);
+    } catch (_) {
+      // Abaikan jika SQLite belum siap.
+    }
+  }
+
+  Future<void> openCart() async {
+    await Navigator.of(context).push(
       WfashPageRoute(
         context: context,
-        builder: (_) => const CartPage(userId: wfashUserId),
+        builder: (_) => CartPage(userId: AuthService.cartUserId),
       ),
     );
+    await _refreshCartCount();
   }
 
   void openSearch() {
@@ -99,74 +172,93 @@ class _StudioShellState extends State<StudioShell> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    extendBody: true,
-    body: WfashBackdrop(
-      child: SafeArea(
-        bottom: false,
-        child: IndexedStack(
-          index: tab,
-          children: [
-            TabMotion(
-              active: tab == 0,
-              child: MarketplaceScreen(
-                catalog: catalog,
-                onCart: openCart,
-                onSearch: openSearch,
-              ),
+        extendBody: true,
+        body: WfashBackdrop(
+          child: SafeArea(
+            top: false,
+            bottom: false,
+            child: IndexedStack(
+              index: tab,
+              children: [
+                TabMotion(
+                  active: tab == 0,
+                  child: MarketplaceScreen(
+                    catalog: catalog,
+                    cartCount: cartCount,
+                    onCart: openCart,
+                    onCartChanged: _refreshCartCount,
+                    onSearch: openSearch,
+                  ),
+                ),
+                TabMotion(
+                  active: tab == 1,
+                  child: MarketplaceScreen(
+                    catalog: catalog,
+                    discover: true,
+                    cartCount: cartCount,
+                    onCart: openCart,
+                    onCartChanged: _refreshCartCount,
+                    onSearch: openSearch,
+                    searchFocus: searchFocus,
+                  ),
+                ),
+                TabMotion(
+                  active: tab == 2,
+                  child: ProfileScreen(
+                    catalog: catalog,
+                    cartCount: cartCount,
+                    onCart: openCart,
+                    onLogout: widget.onLogout,
+                    isAdmin: isAdmin,
+                    userName: userName,
+                    userEmail: userEmail,
+                  ),
+                ),
+              ],
             ),
-            TabMotion(
-              active: tab == 1,
-              child: MarketplaceScreen(
-                catalog: catalog,
-                discover: true,
-                onCart: openCart,
-                onSearch: openSearch,
-                searchFocus: searchFocus,
-              ),
-            ),
-            TabMotion(
-              active: tab == 2,
-              child: ProfileScreen(catalog: catalog, onCart: openCart),
-            ),
-          ],
+          ),
         ),
-      ),
-    ),
-    bottomNavigationBar: SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      child: GlassSurface(
-        radius: 28,
-        child: NavigationBar(
-          height: 68,
-          elevation: 0,
-          backgroundColor: Colors.transparent,
-          indicatorColor: const Color(0xffded2f1),
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          selectedIndex: tab,
-          onDestinationSelected: (value) {
-            FocusManager.instance.primaryFocus?.unfocus();
-            setState(() => tab = value);
-          },
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
+        bottomNavigationBar: FloatingPillNav(
+          activeIndex: tab == 2 ? 3 : tab,
+          items: [
+            const FloatingNavItem(
+              icon: Icons.home_outlined,
+              activeIcon: Icons.home_rounded,
               label: 'Beranda',
             ),
-            NavigationDestination(
-              icon: Icon(Icons.search_rounded),
-              selectedIcon: Icon(Icons.manage_search_rounded),
+            const FloatingNavItem(
+              icon: Icons.search_rounded,
+              activeIcon: Icons.manage_search_rounded,
               label: 'Cari',
             ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded),
-              selectedIcon: Icon(Icons.person_rounded),
-              label: 'Profil',
+            FloatingNavItem(
+              icon: Icons.shopping_bag_outlined,
+              activeIcon: Icons.shopping_bag_rounded,
+              label: 'Keranjang',
+              badgeCount: cartCount,
+            ),
+            FloatingNavItem(
+              icon: Icons.person_outline_rounded,
+              activeIcon: Icons.person_rounded,
+              label: isAdmin ? 'Admin' : 'Profil',
+              showDot: isAdmin,
             ),
           ],
+          onTap: (idx) {
+            FocusManager.instance.primaryFocus?.unfocus();
+            if (idx == 2) {
+              openCart();
+              return;
+            }
+            final targetTab = idx == 3 ? 2 : idx;
+            setState(() => tab = targetTab);
+            if (targetTab == 2) {
+              _loadAccountInfo();
+            } else {
+              catalog.loadFromApi();
+            }
+            _refreshCartCount();
+          },
         ),
-      ),
-    ),
-  );
+      );
 }
