@@ -4,6 +4,8 @@ import '../../../../core/motion/wfash_motion.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/models/fashion_product.dart';
 import '../../data/repositories/demo_catalog.dart';
+import '../../../cart/cart_database.dart';
+import '../../../cart/cart_item.dart';
 
 class DetailScreen extends StatelessWidget {
   const DetailScreen({
@@ -95,8 +97,15 @@ class DetailScreen extends StatelessWidget {
             return FilledButton.icon(
               onPressed: full
                   ? null
-                  : () {
+                  : () async {
                       catalog.addToCart(product.id);
+                      await CartDatabase.instance.add(wfashUserId, CartItem(
+                        productId: product.id,
+                        name: product.name,
+                        price: product.price,
+                        qty: 1,
+                      ));
+                      if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text('Produk ditambahkan ke keranjang'),

@@ -6,6 +6,8 @@ import 'core/theme/glass_surface.dart';
 import 'features/catalog/data/repositories/demo_catalog.dart';
 import 'features/catalog/presentation/pages/account_pages.dart';
 import 'features/catalog/presentation/pages/marketplace_screen.dart';
+import 'features/cart/cart_database.dart';
+import 'features/cart/cart_page.dart';
 import 'features/onboarding/presentation/pages/auth_screen.dart';
 import 'features/onboarding/presentation/pages/splash_screen.dart';
 
@@ -76,7 +78,7 @@ class _StudioShellState extends State<StudioShell> {
     Navigator.of(context).push(
       WfashPageRoute(
         context: context,
-        builder: (_) => CartScreen(catalog: catalog),
+        builder: (_) => const CartPage(userId: wfashUserId),
       ),
     );
   }
