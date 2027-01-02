@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\OrderHistory\OrderHistoryController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -10,9 +11,8 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-// Placeholder rute REST API Riwayat & Lacak Pesanan Customer
-// Route::middleware(['auth:sanctum'])->group(function () {
-//     Route::get('/customer/orders', [OrderHistoryController::class, 'index']);
-//     Route::get('/customer/orders/{id}', [OrderHistoryController::class, 'show']);
-//     Route::get('/customer/orders/{id}/tracking', [OrderHistoryController::class, 'track']);
-// });
+Route::middleware('auth:sanctum')->prefix('orders')->group(function () {
+    Route::get('/', [OrderHistoryController::class, 'index']);
+    Route::get('/{id}', [OrderHistoryController::class, 'show']);
+    Route::post('/{id}/confirm', [OrderHistoryController::class, 'confirmReceived']);
+});
